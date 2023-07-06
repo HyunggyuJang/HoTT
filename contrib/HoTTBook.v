@@ -1630,20 +1630,276 @@ End W_Algebra.
 
 
 
-(* ================================================== defn:identity-systems *)
+(* ================================================== defn:identity-system-at *)
 (** Definition 5.8.1 *)
 
-
+Section Book_5_8_1.
+Definition Pointed_Predicate (A : Type) (a0 : A) := { R : A -> Type | R a0 }.
+Definition ppmap {A a0} (R S : Pointed_Predicate A a0) :=
+  match R, S with
+    (R; r0), (S'; s0) => { g : forall b : A, R b -> S' b | g a0 r0 = s0 }
+  end.
+Definition identity_system_at {A a0} (R : Pointed_Predicate A a0) :=
+  match R with
+    (R; r0) =>
+      forall (D : forall b : A, R b -> Type) (d : D a0 r0), { f : forall (b : A) (r : R b), D b r | f a0 r0 = d }
+  end.
+End Book_5_8_1.
 
 (* ================================================== thm:identity-systems *)
 (** Theorem 5.8.2 *)
 
+Section Book_5_8_2.
+Context (A : Type) (a0 : A).
+Definition Book_5_8_2_i_implies_ii {R : A -> Type} {r0 : R a0} `{Funext} : identity_system_at (R; r0) -> forall S : Pointed_Predicate A a0, Contr (ppmap (R; r0) S).
+Proof.
+  intros Hi [S s0].
+  destruct (Hi (fun b _ => S b) s0) as [f fr].
+  exists (f; fr).
+  intros [g gr].
+  destruct (Hi (fun b r => f b r = g b r) (fr @ gr^)) as [h hr].
+  set (f_eq_g := path_forall _ _ (fun b => (path_forall _ _ (h b))) : f = g).
+  apply path_sigma with (p := f_eq_g); simpl.
+  rewrite transport_paths_Fl.
+  rewrite (ap_apply_lD2 f_eq_g).
+  rewrite !apD10_path_forall.
+  rewrite hr.
+  apply moveR_Vp.
+  rewrite concat_pp_p.
+  rewrite concat_Vp.
+  by rewrite concat_p1.
+Qed.
+
+Definition Book_5_8_2_i_id : identity_system_at (fun b => a0 = b; idpath).
+Proof.
+  intros D d.
+  set (f := fun b => fun p : a0 = b => match p with idpath => d end).
+  by exists f.
+Qed.
+
+Definition Book_5_8_2_ii_implies_iii `{Funext} {R : A -> Type} {r0 : R a0}: (forall S : Pointed_Predicate A a0, Contr (ppmap (R; r0) S)) -> forall b : A, IsEquiv (fun p : a0 = b => transport R p r0).
+Proof.
+  intros Hii b.
+  set (Hii' := Book_5_8_2_i_implies_ii Book_5_8_2_i_id).
+  destruct (Hii (fun b => a0 = b; idpath)) as [[g gr] g_uniq].
+  set (g' := fun b => fun p : a0 = b => transport R p r0).
+  destruct (Hii (R; r0)) as [[id_center idr] id_uniq].
+  destruct (Hii' (fun b => a0 = b; idpath)) as [[id_center' idr'] id_uniq'].
+  set (idmap_eq_idcenter := id_uniq (fun _ => idmap; idpath)).
+  set (idmap_eq_idcenter' := id_uniq' (fun _ => idmap; idpath)).
+  set (RR_composed := fun b => ((g' b) o (g b))%function).
+  set (SS_composed := fun b => ((g b) o (g' b))%function).
+  assert (RR_composed_eq : RR_composed a0 r0 = r0).
+  {
+    unfold RR_composed.
+    exact (match gr^ with idpath => idpath end).
+  }
+  assert (SS_composed_eq : SS_composed a0 idpath = idpath) by done.
+  set (RR_composed_eq_idcenter := id_uniq (fun b => RR_composed b; RR_composed_eq)).
+  set (SS_composed_eq_idcenter := id_uniq' (fun b => SS_composed b; SS_composed_eq)).
+  apply isequiv_adjointify with (g := g b).
+  - intros r.
+    change (RR_composed b r = r).
+    set (p := apD10 (ap pr1 (RR_composed_eq_idcenter^ @ idmap_eq_idcenter)) b).
+    simpl in p.
+    by rewrite p.
+  - intros p.
+    change (SS_composed b p = p).
+    set (q := apD10 (ap pr1 (SS_composed_eq_idcenter^ @ idmap_eq_idcenter')) b).
+    simpl in q.
+    by rewrite q.
+Qed.
+
+Definition Book_5_8_2_ii_implies_iii' {R : A -> Type} {r0 : R a0}: (forall S : Pointed_Predicate A a0, Contr (ppmap (R; r0) S)) -> forall b : A, IsEquiv (fun p : a0 = b => transport R p r0).
+Proof.
+  intros Hii b.
+  destruct (Hii (fun b => a0 = b; idpath)) as [[g gr] g_uniq].
+  set (g' := fun b => fun p : a0 = b => transport R p r0).
+  destruct (Hii (R; r0)) as [[id_center idr] id_uniq].
+  set (idmap_eq_idcenter := id_uniq (fun _ => idmap; idpath)).
+  set (RR_composed := fun b => ((g' b) o (g b))%function).
+  assert (RR_composed_eq : RR_composed a0 r0 = r0).
+  {
+    unfold RR_composed.
+    exact (match gr^ with idpath => idpath end).
+  }
+  set (RR_composed_eq_idcenter := id_uniq (fun b => RR_composed b; RR_composed_eq)).
+  apply isequiv_adjointify with (g := g b).
+  - intros r.
+    change (RR_composed b r = r).
+    set (p := apD10 (ap pr1 (RR_composed_eq_idcenter^ @ idmap_eq_idcenter)) b).
+    simpl in p.
+    by rewrite p.
+  - by intros [].
+Qed.
+
+Definition Book_5_8_2_iii_implies_iv `{Univalence} {R : A -> Type} {r0 : R a0} : (forall b : A, IsEquiv (fun p : a0 = b => transport R p r0)) -> Contr { b : A | R b }.
+Proof.
+  intros Hiii.
+  apply equiv_total_iff_equiv_fiberwise in Hiii.
+  apply Build_Equiv in Hiii.
+  apply path_universe_uncurried in Hiii.
+  rewrite <-Hiii.
+  apply Book_3_11_8.
+Qed.
+
+Definition Book_5_8_2_iv_implies_i {R : A -> Type} {r0 : R a0} : Contr { b : A | R b } -> identity_system_at (R; r0).
+Proof.
+  intros Hiv.
+  intros D d.
+  set (D' := (fun X => match X with (b; r) => D b r end) : { b : A | R b } -> Type).
+  set (d' := d : D' (a0; r0)).
+  destruct Hiv as [p' p'_uniq].
+  set (p := fun u => (p'_uniq (a0; r0))^ @ p'_uniq u).
+  assert (H : p (a0; r0) = idpath).
+  {
+    by unfold p; rewrite concat_Vp.
+  }
+  set (f := fun b r => transport D' (p (b; r)) d').
+  exists f.
+  unfold f.
+  symmetry in H.
+  by destruct H.
+Qed.
+
 Definition Book_5_8_2_iv_implies_iii := @HoTT.PathAny.equiv_path_from_contr.
+
+End Book_5_8_2.
+
+(* ================================================== defn:identity-system-over *)
+
+Section Book_5_8_3.
+Definition identity_system_over {A} (R : A -> A -> Type) (r0 : forall a : A, R a a) :=
+  forall (D : forall a b : A, R a b -> Type) (d : forall a, D a a (r0 a)), { f : forall (a b : A) (r : R a b), D a b r | forall a, f a a (r0 a) = d a }.
+End Book_5_8_3.
 
 (* ================================================== thm:ML-identity-systems *)
 (** Theorem 5.8.4 *)
 
+Section Book_5_8_4.
 
+Definition Book_5_8_4_i_implies_ii {A} {R : A -> A -> Type} {r0 : forall a, R a a}
+  : identity_system_over R r0 -> forall a0 : A, identity_system_at (R a0; r0 a0).
+Proof.
+  intro Hi.
+  intros a0 C c.
+  set (D := fun a b => fun r : R a b => forall C : (forall b, R a b -> Type), C a (r0 a) -> C b r).
+  set (d := (fun a C => idmap) : forall a, D a a (r0 a)).
+  specialize (Hi D d).
+  destruct Hi as [f' fr'].
+  exists (fun b r => f' a0 b r C c).
+  by rewrite fr'.
+Qed.
+
+Definition Book_5_8_4_ii_implies_i {A} {R : A -> A -> Type} {r0 : forall a, R a a}
+  : (forall a0 : A, identity_system_at (R a0; r0 a0)) -> identity_system_over R r0.
+Proof.
+  intros Hii D d.
+  set (f := (fun a => Hii a (fun b => D a b) (d a)) : forall a : A, {f : forall (b : A) (r : R a b), D a b r & f a (r0 a) = d a }).
+  exact (fun a => (f a).1; fun a => (f a).2).
+Qed.
+
+Definition ap_apply_lD3 {A} {B : A -> Type} {C : forall x, B x -> Type} {D : forall x (y : B x), C x y -> Type}
+           {f g : forall x y z, D x y z} (p : f = g) (z1 : A) (z2 : B z1) (z3 : C z1 z2)
+  : ap (fun f => f z1 z2 z3) p = apD10 (apD10 (apD10 p z1) z2) z3.
+Proof.
+    by path_induction.
+Defined.
+
+Definition Book_5_8_4_ii_implies_iii `{Funext} {A} {R : A -> A -> Type} {r0 : forall a, R a a}
+  : (forall a0 : A, identity_system_at (R a0; r0 a0)) -> forall (S : A -> A -> Type) (s0 : forall a, S a a), Contr {g : forall a b, R a b -> S a b | forall a, g a a (r0 a) = s0 a }.
+Proof.
+  intros Hii S s0.
+  set (Hiii' := fun a0 => Book_5_8_2_i_implies_ii A a0 (Hii a0) (S a0; s0 a0)).
+  unfold ppmap in Hiii'.
+  apply (@contr_forall _) in Hiii'.
+  destruct Hiii' as [g' g'_uniq].
+  set (g := fun a => (g' a).1).
+  set (gr := (fun a => (g' a).2) : forall a, g a a (r0 a) = s0 a).
+  exists (g; gr).
+  intros [h hr].
+  set (g_uniq := (fun a => apD10 (g'_uniq (fun a => (h a; hr a))) a) : forall a, (g a; gr a) = (h a; hr a)).
+  set (f_eq_g := path_forall _ _ (fun a => ap pr1 (g_uniq a)) : g = h).
+  apply path_sigma with (p := f_eq_g); simpl.
+  apply path_forall.
+  intro a.
+  set (g_uniq_a := g_uniq a).
+  set (ga_eq_ha := ap pr1 g_uniq_a : g a = h a).
+  set (gra_eq_hra := apD pr2 g_uniq_a).
+  simpl in gra_eq_hra.
+  rewrite <-gra_eq_hra.
+  rewrite transport_forall_constant.
+  rewrite !transport_paths_Fl.
+  apply (ap (fun x => x @ gr a)).
+  apply ap.
+  rewrite (ap_apply_lD3 f_eq_g).
+  rewrite apD10_path_forall.
+  replace (ap (fun x => x.1 a (r0 a)) g_uniq_a) with (ap (fun f => f a (r0 a)) (ap pr1 g_uniq_a)).
+  2: by path_induction.
+  by rewrite (ap_apply_lD2 (ap pr1 g_uniq_a)).
+Qed.
+
+Definition Book_5_8_4_i_id {A} : identity_system_over (fun a b : A => a = b) (fun _ => idpath).
+Proof.
+  intros D d.
+  set (f := fun a b : A => fun p : a = b => match p with idpath => d a end).
+  by exists f.
+Qed.
+
+Definition Book_5_8_4_iii_implies_iv `{Funext} {A} {R : A -> A -> Type} {r0 : forall a, R a a}
+  : (forall (S : A -> A -> Type) (s0 : forall a, S a a), Contr {g : forall a b, R a b -> S a b | forall a, g a a (r0 a) = s0 a })
+    -> forall a b : A, IsEquiv (fun p : a = b => transport (R a) p (r0 a)).
+Proof.
+  intros Hiii a0 b.
+  destruct (Hiii (fun a b : A => a = b) (fun _ => idpath)) as [[g gr] g_uniq].
+  set (g' := fun a b => fun p : a = b => transport (R a) p (r0 a)).
+  destruct (Hiii R r0) as [[id_center idr] id_uniq].
+  set (idmap_eq_idcenter := id_uniq (fun _ _ => idmap; fun _ => idpath)).
+  set (RR_composed := fun a b => ((g' a b) o (g a b))%function).
+  assert (RR_composed_eq : forall a, RR_composed a a (r0 a) = r0 a).
+  {
+    unfold RR_composed.
+    intro a.
+    exact (match (gr a)^ with idpath => idpath end).
+  }
+  set (RR_composed_eq_idcenter := id_uniq (fun a b => RR_composed a b; RR_composed_eq)).
+  apply isequiv_adjointify with (g := g a0 b).
+  - intro r.
+    change (RR_composed a0 b r = r).
+    set (p := apD10 (apD10 (ap pr1 (RR_composed_eq_idcenter^ @ idmap_eq_idcenter)) a0) b).
+    simpl in p.
+    by rewrite p.
+  - intros [].
+    exact (gr a0).
+Qed.
+
+Definition Book_5_8_4_ii_implies_iv `{Funext} {A} {R : A -> A -> Type} {r0 : forall a, R a a}
+  : (forall a0 : A, identity_system_at (R a0; r0 a0)) -> forall a b : A, IsEquiv (fun p : a = b => transport (R a) p (r0 a)).
+Proof.
+  intros Hii a0.
+  specialize (Hii a0).
+  apply Book_5_8_2_ii_implies_iii; try done.
+  revert Hii.
+  by apply Book_5_8_2_i_implies_ii.
+Qed.
+
+Definition Book_5_8_4_iv_implies_v `{Univalence} {A} {R : A -> A -> Type} {r0 : forall a, R a a}
+  : (forall a b : A, IsEquiv (fun p : a = b => transport (R a) p (r0 a))) -> forall a, Contr { b : A | R a b }.
+Proof.
+  intros Hiv a0.
+  specialize (Hiv a0).
+  revert Hiv.
+  by apply Book_5_8_2_iii_implies_iv.
+Qed.
+
+Definition Book_5_8_4_v_implies_ii {A} {R : A -> A -> Type} {r0 : forall a, R a a}
+  : (forall a, Contr { b : A | R a b }) -> forall a0 : A, identity_system_at (R a0; r0 a0).
+Proof.
+  intros Hv a0.
+  specialize (Hv a0).
+  revert Hv.
+  apply Book_5_8_2_iv_implies_i.
+Qed.
 
 (* ================================================== thm:equiv-induction *)
 (** Corollary 5.8.5 *)
