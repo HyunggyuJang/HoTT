@@ -1901,6 +1901,8 @@ Proof.
   apply Book_5_8_2_iv_implies_i.
 Qed.
 
+End Book_5_8_4.
+
 (* ================================================== thm:equiv-induction *)
 (** Corollary 5.8.5 *)
 
@@ -1920,7 +1922,17 @@ Definition Book_6_2_5 := @HoTT.Spaces.Circle.Circle_rec.
 (* ================================================== thm:uniqueness-for-functions-on-S1 *)
 (** Lemma 6.2.8 *)
 
-
+Require Import HoTT.Spaces.Circle.
+Definition Book_6_2_8 {A} {f g : Circle -> A} (p : f base = g base) (q : transport (fun x => x = x) p (ap f loop) = ap g loop) :
+  forall x : Circle, f x = g x.
+Proof.
+  apply (Circle_ind _ p).
+  refine ((transport_paths_FlFr _ _) @ _).
+  refine ((concat_pp_p _ _ _) @ _).
+  apply moveR_Vp.
+  symmetry.
+  by apply dpath_path_lr.
+Defined.
 
 (* ================================================== thm:S1ump *)
 (** Lemma 6.2.9 *)
@@ -1940,11 +1952,58 @@ Definition Book_6_3_2 := @HoTT.Metatheory.IntervalImpliesFunext.funext_type_from
 (* ================================================== thm:loop-nontrivial *)
 (** Lemma 6.4.1 *)
 
-
+Section Book_6_4_1.
+Hypothesis Hcontr: loop = idpath.
+Let f (A : Type) (x : A) (p : x = x) : Circle -> A := Circle_rec A x p.
+Lemma every_type_is_set (A : Type) (x : A) (p : x = x) : p = idpath.
+Proof.
+  refine ((Circle_rec_beta_loop _ _ _)^ @ _).
+  by refine (ap (ap (f A x p)) Hcontr @ _).
+Qed.
+Lemma bool_eq_bool_is_prop : IsHProp (Bool = Bool).
+Proof.
+  apply hprop_allpath.
+  intros x y.
+  refine ((every_type_is_set _ _ x) @ (every_type_is_set _ _ y)^).
+Qed.
+Theorem loop_neq_idpath `{Univalence}: Empty.
+Proof.
+  pose bool_eq_bool_is_prop.
+  (* Taken from the proof of Example 3.1.9 *)
+  apply true_ne_false.
+  pose (r := path_ishprop (path_universe equiv_negb) 1).
+  refine (_ @ (ap (fun q => transport idmap q false) r)).
+  symmetry; apply transport_path_universe.
+Qed.
+End Book_6_4_1.
 
 (* ================================================== thm:S1-autohtpy *)
 (** Lemma 6.4.2 *)
 
+Section Book_6_4_2.
+Let f : forall (x : Circle), x = x.
+Proof.
+  refine (Circle_ind _ loop _).
+  refine (transport_paths_lr _ _ @ _).
+  refine (_ @ (concat_1p _)).
+  refine (whiskerR (concat_Vp _) _).
+Defined.
+Definition Book_6_4_2 `{Univalence}: exists f : (forall (x : Circle), x = x), f <> fun x => (@idpath _ x).
+Proof.
+  exists f.
+  intros Hfeq.
+  apply loop_neq_idpath; try done.
+  replace loop with (f base); try done.
+  by rewrite Hfeq.
+Qed.
+End Book_6_4_2.
+
+(* ================================================== cor:S1-not-1-type *)
+(** Corollary 6.4.3 *)
+
+Corollary Book_6_4_3 : ~ IsHSet (Circle <~> Circle).
+Proof.
+  intros H.
 
 
 (* ================================================== thm:ap2 *)
